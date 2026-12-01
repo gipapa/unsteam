@@ -109,7 +109,7 @@
 		KW.report("rejection", "Unhandled promise rejection: " + (r?.message ?? String(r)), r?.stack ?? "", !KW.started);
 	});
 	setTimeout(() => {
-		if (!KW.ui) KW.report("watchdog", "The page script did not run",
+		if (!KW.ui && !KW.waitingForBootChoice) KW.report("watchdog", "The page script did not run",
 			"The page module failed to load or parse, or the browser is too old for it (Chrome/Edge 137+, Firefox 153+ or Safari 27+ is needed anyway). Check the network and the server log.", true);
 	}, 8000);
 })();
@@ -119,12 +119,12 @@
 <link rel="apple-touch-icon" href="/unsteam/apple-touch-icon.png">
 <!-- Installable as an app (public/manifest.webmanifest). -->
 <link rel="manifest" href="/unsteam/manifest.webmanifest">
-  <script type="module" crossorigin src="/unsteam/assets/index-c8ZqevgZ.js"></script>
+  <script type="module" crossorigin src="/unsteam/assets/index-CQcqU-si.js"></script>
   <link rel="modulepreload" crossorigin href="/unsteam/assets/load-BAcXevSK.js">
   <link rel="modulepreload" crossorigin href="/unsteam/assets/net-tunnel-DtVUAEOx.js">
-  <link rel="modulepreload" crossorigin href="/unsteam/assets/keys-D7HcTnF1.js">
-  <link rel="modulepreload" crossorigin href="/unsteam/assets/media-JXsIBT_D.js">
-  <link rel="stylesheet" crossorigin href="/unsteam/assets/index-VLyU222v.css">
+  <link rel="modulepreload" crossorigin href="/unsteam/assets/keys-dAy465AL.js">
+  <link rel="modulepreload" crossorigin href="/unsteam/assets/media-P_dJY3uX.js">
+  <link rel="stylesheet" crossorigin href="/unsteam/assets/index-D672Uv51.css">
 </head>
 <body>
 <!-- React (src/main.tsx) renders the page here. Until then, and if the page
