@@ -1,0 +1,9 @@
+#!/run/kw-lower/bin/busybox sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 unsteam contributors
+# Let the shared shutdown hook sync the data disk before reboot(2).
+bb=/run/kw-lower/bin/busybox
+case ${0##*/} in poweroff|reboot|halt) action=${0##*/} ;; *) exit 2 ;; esac
+[ "$($bb id -u)" = 0 ] || exec /usr/bin/sudo -n "$0" "$@"
+echo "$action" > /run/kw-shutdown
+exec "$bb" "$action" "$@"

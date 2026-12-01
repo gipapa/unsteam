@@ -104,7 +104,7 @@
 //                                      and lets it go when the program stops; black frames until
 //                                      then and when refused. A resumed session keeps the camera
 //                                      it was saved with.
-//   ?distro=<name> | ?distro=none     the distro image to boot (default debian, else the first;
+//   ?distro=<name> | ?distro=none     the distro image to boot (default SteamOS, then Debian or the first;
 //                                      an unknown name boots the default and says so; none: no
 //                                      image, the base shell). Its changes to the root
 //                                      live in /data/distros/<name>/ on the data disk.
@@ -229,14 +229,18 @@ export interface DistroEntry {
 	/** On the page's origin, read with Range requests (in a build, a name with its sha256: immutable). */
 	url: string;
 	size: number;
+	/** A user-selected read-only image. This is read on the page's thread. */
+	file?: File;
 	/** Its /usr/lib/kw-image where the list knows it (else boot.ts reads it from the guest). */
 	imageId?: string;
 }
 
 /** The images offered, debian first. */
 export const DISTROS_OFFERED: readonly DistroEntry[] = DISTROS;
+export const GAMES_PREVIEW = import.meta.env.VITE_GAMES_PREVIEW === "1";
+export const hasGameLibrary = (distro: string) => distro === "steamos" || (GAMES_PREVIEW && distro === "alpine");
 /** The ?distro= default. */
-export const DEFAULT_DISTRO = DISTROS_OFFERED.find((d) => d.name === "debian")?.name ?? DISTROS_OFFERED[0]?.name ?? "none";
+export const DEFAULT_DISTRO = ["steamos", "debian"].find((name) => DISTROS_OFFERED.some((d) => d.name === name)) ?? DISTROS_OFFERED[0]?.name ?? "none";
 
 /**
  * Plain-HTTP hosts the guest's network answers with fetch() (net.ts), each
@@ -653,7 +657,7 @@ const isMobileUA = (): boolean => typeof navigator !== "undefined" && /Android|i
 /** A touch device or a mobile user agent (Config.mobile). */
 export const isMobile = (): boolean => isCoarse() || isMobileUA();
 
-export function readConfig(search: string = location.search, saved: Record<string, string> = loadSettings()): Config {
+export function readConfig(search: string = location.search, saved: Record<string, string> = loadSettings(), localImage: File | null = null): Config {
 	const url = new URLSearchParams(search);
 	const params = new URLSearchParams(saved);
 	for (const k of SETTING_NAMES) if (url.has(k)) params.set(k, url.get(k)!);
@@ -675,7 +679,7 @@ export function readConfig(search: string = location.search, saved: Record<strin
 	const inlineOnce = takeOnce(INLINE_ONCE_KEY);
 	const workerAsked = params.has("worker");
 	const workerDefault = !inlineOnce && typeof SharedArrayBuffer === "function" && crossOriginIsolated === true && typeof Worker === "function";
-	const workerParam = workerAsked ? params.get("worker") === "1" : workerDefault;
+	const workerParam = !GAMES_PREVIEW && (workerAsked ? params.get("worker") === "1" : workerDefault);
 	// CPUs: as many as asked where the page can, never more than the host's
 	// threads; by default the suggestion, in worker mode where the page can
 	// boot the SMP kernel. The suggestion leaves half the threads to the host
@@ -691,19 +695,22 @@ export function readConfig(search: string = location.search, saved: Record<strin
 	const smpParam = params.has("cpus") ? Math.max(1, Math.min(MAX_CPUS, Math.floor(Number(params.get("cpus"))) || 1)) : cpuDefault;
 	// Once, to resume a session suspended on that many CPUs (it needs exactly its count), where the page can.
 	const cpusOnce = Math.floor(Number(takeOnce(CPUS_ONCE_KEY))) || 0;
-	const resumeCpus = cpusOnce > 1 && !smpBlocked && cpusOnce <= cpuMax ? cpusOnce : 0;
+	const resumeCpus = !GAMES_PREVIEW && cpusOnce > 1 && !smpBlocked && cpusOnce <= cpuMax ? cpusOnce : 0;
 	// A fallback to one CPU (boot.ts bootUpOnce()), also after a failed resume on several with ?cpus=1.
 	const upOnce = resumeCpus ? null : takeOnce(UP_ONCE_KEY) ?? (smpParam > 1 ? inlineOnce : null);
 	const smpWhy = resumeCpus || (smpParam < 2 && !upOnce) ? null : smpBlocked ?? upOnce;
-	const cpus = resumeCpus || (smpWhy ? 1 : Math.min(smpParam, cpuMax));
+	const cpus = GAMES_PREVIEW ? 1 : resumeCpus || (smpWhy ? 1 : Math.min(smpParam, cpuMax));
 	// The distro: one of the images ("none": the base shell).
-	const distroAsked = params.get("distro");
+	const distroAsked = GAMES_PREVIEW ? null : params.get("distro");
 	let distroParam = DEFAULT_DISTRO, distroWhy: string | null = null;
 	const names = DISTROS_OFFERED.map((d) => d.name);
 	if (distroAsked === "none") distroParam = "none";
 	else if (distroAsked && names.includes(distroAsked)) distroParam = distroAsked;
 	else if (distroAsked) distroWhy = `distro ${distroAsked} is not an image of this page (${[...names, "none"].join(", ")}): booting ${DEFAULT_DISTRO}`;
-	const distro = DISTROS_OFFERED.find((d) => d.name === distroParam) ?? null;
+	if (localImage) { distroParam = "steamos"; distroWhy = null; }
+	const distro = localImage ? {
+		name: "steamos", url: `local:${localImage.name}:${localImage.lastModified}`, size: localImage.size, file: localImage,
+	} : DISTROS_OFFERED.find((d) => d.name === distroParam) ?? null;
 	const autosuspend = parseAutoSuspend(params.get("autosuspend"), mobile);
 	// Guest GL: on by default where the display is (the renderer loads on the guest's first GL use).
 	const glAsked = params.has("gl");
@@ -751,7 +758,7 @@ export function readConfig(search: string = location.search, saved: Record<strin
 		cmdline: root ? `${append || DEFAULT_CMDLINE} kw.root=${root}` : append || DEFAULT_CMDLINE,
 		baseCmdline: append || DEFAULT_CMDLINE,
 		cmdlineGiven: !!append || !!root,
-		net: wispParam !== "0",
+		net: (!GAMES_PREVIEW || !!localImage) && wispParam !== "0",
 		wisp: wisp?.length ? wisp : null,
 		routes: url.get("routes") === "0" ? null : { ...DEFAULT_ROUTES },
 		tailscaleParam,
@@ -769,7 +776,7 @@ export function readConfig(search: string = location.search, saved: Record<strin
 		sound: params.get("sound") !== "0",
 		mic: params.get("mic") !== "0" && params.get("sound") !== "0",
 		cam: params.get("cam") !== "0",
-		data: params.get("data") !== "0",
+		data: (!GAMES_PREVIEW || !!localImage) && params.get("data") !== "0",
 		dataSizeGiB: dataSizeParam(params.get("datasize")),
 		datastore: store.datastore,
 		datastoreWhy: store.why,

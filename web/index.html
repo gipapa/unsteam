@@ -181,7 +181,7 @@
 		KW.report("rejection", "Unhandled promise rejection: " + (r?.message ?? String(r)), r?.stack ?? "", !KW.started);
 	});
 	setTimeout(() => {
-		if (!KW.ui) KW.report("watchdog", "The page script did not run",
+		if (!KW.ui && !KW.waitingForBootChoice) KW.report("watchdog", "The page script did not run",
 			"The page module failed to load or parse, or the browser is too old for it (Chrome/Edge 137+, Firefox 153+ or Safari 27+ is needed anyway). Check the network and the server log.", true);
 	}, 8000);
 })();

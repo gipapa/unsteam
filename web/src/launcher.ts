@@ -90,9 +90,10 @@ import { webBluetoothBlocker, webSerialBlocker, type KernelHandle } from "./sdk.
 import { SUDO_SH } from "./sudo.ts";
 import { termWindow } from "./termtabs.ts";
 import { startTransfer } from "./transfers.ts";
+import { hasGameLibrary } from "./config.ts";
 import { wm } from "./wm.ts";
 
-const DISTROS: Distro[] = ["alpine", "debian"];
+const DISTROS: Distro[] = ["alpine", "debian", "steamos"];
 const isDistro = (s: string): s is Distro => (DISTROS as string[]).includes(s);
 
 /** What had the keyboard focus when the launcher opened (null: nothing, the page's body). */
@@ -136,7 +137,7 @@ export function appPackages(d: TerminalApp): string[] {
 	return isDistro(g) ? d.packages?.[g] ?? [] : [];
 }
 
-const DISTRO_NAMES: Record<Distro, string> = { alpine: "Alpine", debian: "Debian" };
+const DISTRO_NAMES: Record<Distro, string> = { alpine: "Alpine", debian: "Debian", steamos: "SteamOS" };
 
 /** Why the app cannot run on this page, or null. */
 export function unavailable(d: AppDef): string | null {
@@ -231,6 +232,7 @@ function installedTest(d: TerminalApp): string {
 	const pkgs = appPackages(d);
 	if (!pkgs.length) return "";
 	const pk = pkgs.map(q).join(" ");
+	if (KW.config.guest === "steamos") return `pacman -Q ${pk} >/dev/null 2>&1`;
 	if (KW.config.guest === "alpine") return `apk info -e ${pk} >/dev/null 2>&1`;
 	return `[ "$(dpkg-query -W -f='\${db:Status-Status}\\n' ${pk} 2>/dev/null | grep -cx installed)" = ${pkgs.length} ]`;
 }
@@ -249,7 +251,9 @@ export function installScript(d: TerminalApp): string | null {
 	const pkgs = appPackages(d);
 	const pk = pkgs.map(q).join(" ");
 	let install: string;
-	if (KW.config.guest === "alpine") {
+	if (KW.config.guest === "steamos") {
+		install = step(`$SUDO pacman -S --needed --noconfirm ${pkgs.join(" ")}`, `$SUDO pacman -S --needed --noconfirm ${pk}`);
+	} else if (KW.config.guest === "alpine") {
 		install = (d.community ? step("$SUDO /etc/kw-apk-enable   # community") : "") + step(`$SUDO apk add ${pkgs.join(" ")}`, `$SUDO apk add ${pk}`);
 	} else {
 		// stdin from /dev/null: dpkg would eat what was typed ahead. The image's
@@ -639,10 +643,11 @@ async function start(vm: KernelHandle, d: TerminalApp, dir: string): Promise<voi
 	try {
 		// sh -l, so run.sh gets the login environment (PATH, the apk hooks).
 		// An app whose terminal is the app itself (terminal: "window") gets a Terminal window of its own.
-		// A Wayland app's terminal is only its log: it closes with the app when run.sh ends well (WRAP_SH's "close"), and stays after a failure.
+		// A Wayland app's log and a SteamOS game's terminal close after a successful run.
 		// A Wayland app's window is the app, but it can take a while to appear: its terminal (the log) shows until then, and the window takes the focus when it maps.
+		const game = hasGameLibrary(KW.config.guest) && "group" in d && d.group === "games";
 		const opened = KW.windows!.open({
-			name: d.id, file: "/bin/sh", args: ["-lc", WRAP_SH, "sh", dir.replace(/^~\//, ""), dir, ...(wayland ? ["close"] : [])],
+			name: d.id, file: "/bin/sh", args: ["-lc", WRAP_SH, "sh", dir.replace(/^~\//, ""), dir, ...(wayland || game ? ["close"] : [])],
 			window: d.terminal === "window" ? "new" : undefined,
 		});
 		starting.delete(d.id); // the terminal is listed from here on

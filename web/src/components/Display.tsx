@@ -92,7 +92,7 @@ const PAD_TURNED = { "--pl": "max(12px, var(--st))", "--pr": "max(12px, var(--sb
  * empty unless it holds #fb-layer), and while a program has the display open
  * the content, through a portal into #fb-layer wherever that is.
  */
-export function Display() {
+export function Display({ gameControls = false }: { gameControls?: boolean }) {
 	const d = useStore((s) => s.display);
 	const opts = displayOpts();
 	const host = displayHost();
@@ -105,8 +105,8 @@ export function Display() {
 	// The window is shown (not minimized; in compact mode the top one).
 	const shown = useWm((s) => { const w = s.windows.find((x) => x.id === DISPLAY_WIN); return !!w && isVisible(w, s); });
 	const live = !!opts && d.attached && win;
-	const rot = live && isRotated(ap.w, ap.h);
-	const covering = live && shown && !!opts?.touch && (rot || full);
+	const rot = live && !gameControls && isRotated(ap.w, ap.h);
+	const covering = live && shown && !gameControls && !!opts?.touch && (rot || full);
 	const turned = covering && rot;
 	// The content's place: the page-covering layer, or the window's body (which mounts it at first, and takes it back: Window.tsx adoptContent()).
 	useLayoutEffect(() => {
@@ -128,23 +128,23 @@ export function Display() {
 			{/* Over the whole page, the Dock included, while it holds the content. */}
 			<div id="fb-cover" ref={setCover} className={covering ? "absolute inset-0 z-(--z-cover) overflow-hidden bg-black" : "hidden"} />
 			{live && opts && createPortal(
-				<Content opts={opts} host={host} d={d} shown={shown} turned={turned} covering={covering} portrait={ap.h > ap.w} pads={pads} />,
+				<Content opts={opts} host={host} d={d} shown={shown} turned={turned} covering={covering} portrait={ap.h > ap.w} pads={pads} gameControls={gameControls} />,
 				host,
 			)}
 		</>
 	);
 }
 
-function Content({ opts, host, d, shown, turned, covering, portrait, pads }: {
+function Content({ opts, host, d, shown, turned, covering, portrait, pads, gameControls }: {
 	opts: DisplayUiOptions; host: HTMLElement; d: DisplayState; shown: boolean;
-	turned: boolean; covering: boolean; portrait: boolean; pads: CSSProperties;
+	turned: boolean; covering: boolean; portrait: boolean; pads: CSSProperties; gameControls: boolean;
 }) {
 	const box = useSize(host);
 	return (
 		<>
 			<Backdrop />
 			<Picture opts={opts} aw={box.w} ah={box.h} rot={turned} live={shown} width={d.width} height={d.height} mouse={d.mouse} tablet={d.tablet} touchMode={d.touchMode} />
-			{opts.touch && (
+			{opts.touch && !gameControls && (
 				<Pad opts={opts} rot={turned} covering={covering} portrait={portrait} rotate={d.rotate} layout={d.layout} tablet={d.tablet} touchMode={d.touchMode} controls={d.controls} pads={pads} />
 			)}
 		</>

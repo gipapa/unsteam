@@ -166,6 +166,7 @@ function wlandPkgPlugin(dir: string): Plugin {
 }
 
 export default defineConfig({
+	base: process.env.KW_PAGES_BASE ?? "/",
 	// Every interface, so a phone on the LAN can open http://<this-machine>:8080/.
 	server: {
 		host: true,
@@ -280,7 +281,8 @@ export default defineConfig({
 					vk = `new URL(import.meta.ROLLUP_FILE_URL_${ref}, import.meta.url)`;
 				}
 				const images = dev ? await (devImages ??= rescanImages(s)) : s.distros;
-				const distros = images.map(({ name, url, size, imageId }) => ({ name, url, size, ...(imageId ? { imageId } : {}) }));
+				const offered = process.env.VITE_GAMES_PREVIEW === "1" ? images.filter(({ name }) => name === "alpine") : images;
+				const distros = offered.map(({ name, url, size, imageId }) => ({ name, url, size, ...(imageId ? { imageId } : {}) }));
 				return [
 					`export const kernelUrl = ${up};`,
 					`export const kernelSmpUrl = ${smp};`,

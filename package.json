@@ -75,6 +75,7 @@
     "test:usb-host": "node --test test/usb-host.test.ts",
     "test:usb": "node --test test/usb-host.test.ts test/usb.test.ts",
     "unkernel": "node js/cli.ts",
+    "play": "bash guest/steamos/play.sh",
     "dev": "pnpm -C web dev",
     "build:web": "pnpm -C web build",
     "start:web": "pnpm -C web start",

@@ -30,13 +30,13 @@ import { WTerm } from "@wterm/dom";
 import { prefetchApkIndexes } from "./apk.ts";
 import { autoHide } from "./autohide.ts";
 import { AUTO_SUSPEND_HOLD_MS, AutoSuspend, AutoSuspendSkip, LEAVE_OFFER_MS, LEAVE_STAYED_MS, Pause, SuspendSaveError, allowLeave, autoSuspendLabel, pageLeaving, quietStart, resumeAskedFor, resumeChoice, resumedNote, sessionRoom, wantLeavePrompt, type SuspendFacts } from "./autosuspend.ts";
-import { CPUS_ONCE_KEY, GL_DISTROS, INLINE_ONCE_KEY, REPO, UP_ONCE_KEY, dataSizeCap, vkAdapterBlocker } from "./config.ts";
+import { CPUS_ONCE_KEY, GAMES_PREVIEW, GL_DISTROS, INLINE_ONCE_KEY, REPO, UP_ONCE_KEY, dataSizeCap, hasGameLibrary, vkAdapterBlocker } from "./config.ts";
 import { OTHER_TAB, attachDataDisk, dataStores, detachDataDisk, diskLockFreed, downloadKwsparse, exportDataDisk, importDataDisk, resetDataDisk, resetOpfsDataDisk, runDataJob, storageState, acquireDiskLock, type DataAttach, type DiskLock } from "./data.ts";
 import { createDisplayUi } from "./display.ts";
 import { isPageChrome, ownsKeys } from "./focus.ts";
 import { agoSince, capitalize, fmtMiB, fmtS, fmtSize, plural } from "./format.ts";
 import { KW } from "./kw.ts";
-import { showcaseFromUrl, waitPort } from "./launcher.ts";
+import { setLauncher, showcaseFromUrl, waitPort } from "./launcher.ts";
 import { browserNet, browserNetSpec } from "./net.ts";
 import { openCommand } from "./open.ts";
 import { store } from "./prefs.ts";
@@ -55,8 +55,8 @@ import { attachBluetooth } from "./bluetooth.ts";
 import { attachUsb } from "./usb.ts";
 import { cameraIn, micIn, soundOut } from "./media.ts";
 import {
-	BootError, ConsoleRouter, KernelInstance, SnapshotCommitError, WorkerKernel, bundledBoot, createKernel,dataDiskInfo, fenceDataDisk, loadKernelModule, openDistroDisk, opfsAvailable, serveWasiPrograms, snapshotDiskMismatch,
-	type BlockDevice, type DataDiskBackend, type DistroDisk, type BootProgress, type DiskSpec, type DiskState, type DownloadProgress, type Kernel, type KernelHandle, type KernelSnapshot, type SnapshotHoldDecision,
+	BaseDisk, BootError, ConsoleRouter, DistroDisk, KernelInstance, SnapshotCommitError, WorkerKernel, bundledBoot, createKernel,dataDiskInfo, fenceDataDisk, loadKernelModule, openDistroDisk, opfsAvailable, serveWasiPrograms, snapshotDiskMismatch,
+	type BlockDevice, type DataDiskBackend, type BootProgress, type DiskSpec, type DiskState, type DownloadProgress, type Kernel, type KernelHandle, type KernelSnapshot, type SnapshotHoldDecision,
 	type CameraColour, type GlStats, type VirglTotals,
 } from "./sdk.ts";
 
@@ -156,6 +156,7 @@ export function start(): void {
 	const kernelUrl = smp ? cfg.kernelSmpUrl! : cfg.kernelUrl;
 	/** The image this load boots (null: ?distro=none). */
 	const distro = cfg.distro;
+	const localImage = distro?.file;
 	/** The session's distro (session.ts). */
 	const distroRef = distro ? { name: distro.name, url: distro.url } : null;
 	/** Inline: the distro image, opened ahead (the snapshot's first disk, for the resume check). */
@@ -1500,8 +1501,9 @@ export function start(): void {
 	/** The image as the host read it (its superblock), as a boot line and the Distro row. */
 	function showDistro(info: { fs: string; size: number; label: string; uuid: string }, ms: number | null) {
 		if (!distro) return;
-		ok(`Attached the ${capitalize(distro.name)} image (${fmtMiB(info.size)}, streamed)`, ms);
-		ui.check("distro", "Distro", cfg.distroWhy ? "warn" : "pass", distro.name, `${cfg.distroWhy ? `${cfg.distroWhy}; ` : ""}${distro.url}: ${info.fs}, ${fmtMiB(info.size)}, label ${info.label}, uuid ${info.uuid}; read-only /dev/wda, read with Range requests as the guest needs it`);
+		ok(`Attached the ${capitalize(distro.name)} image (${fmtMiB(info.size)}${GAMES_PREVIEW ? "" : ", streamed"})`, ms);
+		const source = localImage ? "read directly from the selected file" : GAMES_PREVIEW ? "loaded in memory" : "read with Range requests as the guest needs it";
+		ui.check("distro", "Distro", cfg.distroWhy ? "warn" : "pass", distro.name, `${cfg.distroWhy ? `${cfg.distroWhy}; ` : ""}${distro.url}: ${info.fs}, ${fmtMiB(info.size)}, label ${info.label}, uuid ${info.uuid}; read-only /dev/wda, ${source}`);
 		ui.hostLog(`[host] distro: ${distro.url} (${info.fs}, ${info.size} bytes, uuid ${info.uuid})${ms != null ? ` opened in ${fmtS(ms)}` : ""}`);
 	}
 	/** Once user space runs: /run/kw-base (guest/base/initramfs/init) says which image booted and where its changes go. */
@@ -1516,7 +1518,15 @@ export function start(): void {
 			const reads = st ? `; ${st.requests} range requests, ${fmtMiB(st.bytes)} of the image read so far` : "";
 			ui.hostLog(`[host] base: name=${kv.name ?? ""} image=${kv.image ?? ""} upper=${kv.upper ?? ""} why=${kv.why ?? ""}${reads}`);
 			if (kv.upper === "none") return; // the base shell: watchUser() said why
+			if (localImage && kv.name !== "steamos") {
+				const message = "This file did not boot as SteamOS. Reload to choose a SteamOS image built for unkernel.";
+				ui.check("distro", "Distro", "fail", kv.name || "unknown", message);
+				ui.toast(message);
+				return;
+			}
 			if (kv.image) ui.distroBooted(kv.image);
+			if (!resumed && hasGameLibrary(kv.name ?? "") && !cfg.root && !kv.why?.startsWith("safe mode")
+				&& !new URLSearchParams(location.search).has("showcase")) setLauncher(true);
 			if (distro) ui.check("distro", "Distro", cfg.distroWhy ? "warn" : "pass", kv.image || distro.name,
 				`${cfg.distroWhy ? `${cfg.distroWhy}; ` : ""}${distro.url}${vm.distro ? `: ${vm.distro.fs}, ${fmtMiB(vm.distro.size)}` : ""}; read-only /dev/wda${reads}`);
 			const why = kv.why ?? "";
@@ -1779,8 +1789,24 @@ export function start(): void {
 			cfg.distroWhy ?? (distro ? `${distro.url}, ${fmtMiB(distro.size)}` : "?distro=none: the base initramfs's shell, no distro image"));
 		// Inline: opened while the kernel downloads (one Range request and the first 64 KiB).
 		const tDistro = performance.now();
+		// The small Games Preview image can load in one request on a static host.
+		const openPreviewDisk = async (url: string, size: number) => {
+			const result = await fetch(url);
+			if (!result.ok) throw new Error(`${url}: HTTP ${result.status}`);
+			const bytes = new Uint8Array(await result.arrayBuffer());
+			if (bytes.length !== size) throw new Error(`${url}: expected ${size} bytes, got ${bytes.length}`);
+			return DistroDisk.open(new BaseDisk({ size, read: (off, len) => bytes.subarray(off, off + len) }), { name: url });
+		};
 		const distroOpening = distro && !cfg.worker
-			? openDistroDisk(distro.url, { log: (m) => { console.log(m); ui.hostLog(m); } }).then((d) => ({ d, ms: performance.now() - tDistro }))
+			? (localImage
+				? DistroDisk.open(new BaseDisk({
+					size: localImage.size,
+					read: async (off, len) => new Uint8Array(await localImage.slice(off, off + len).arrayBuffer()),
+				}), { name: localImage.name })
+				: GAMES_PREVIEW
+				? openPreviewDisk(distro.url, distro.size)
+				: openDistroDisk(distro.url, { log: (m) => { console.log(m); ui.hostLog(m); } })
+			).then((d) => ({ d, ms: performance.now() - tDistro }))
 			: null;
 		distroOpening?.catch(() => {}); // awaited below
 		const session = sessionInfo();

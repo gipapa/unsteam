@@ -78,4 +78,4 @@ export const fmtFps = (n: number): string => `${n < 10 ? n.toFixed(1) : Math.rou
 export const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 /** The first letter in upper case: a distro's name (debian: Debian), a sentence. */
-export const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+export const capitalize = (s: string): string => s === "steamos" ? "SteamOS" : s.charAt(0).toUpperCase() + s.slice(1);

@@ -8,7 +8,7 @@
 #   wland [CMD [ARGS...]]
 #
 # wland's relay, /usr/lib/kw/wlandr (https://github.com/pithings/wland; in
-# the Debian image only, not in Alpine's or the base shell), serves the
+# the Debian image and the local SteamOS import), serves the
 # Wayland socket /run/user/UID/wayland-0 and links it to the
 # page over vsock port 1023, where wland's compositor shows each app's
 # windows; the apps' buffers stay in guest memory, which the page reads in

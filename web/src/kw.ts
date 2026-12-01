@@ -79,6 +79,7 @@ export interface KWGlobal {
 	errors: KWError[];
 	ui: Ui | null;
 	started: boolean;
+	waitingForBootChoice?: boolean;
 	early(e: KWError): void;
 	report(kind: string, message: string, detail?: string, fatal?: boolean): KWError;
 	config: Config;

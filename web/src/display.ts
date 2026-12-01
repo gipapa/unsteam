@@ -70,6 +70,8 @@ import { DisplayIcon } from "./components/icons.tsx";
 import { KernelInstance, domCodeToLinux, type WorkerKernel, type DisplayMode, type InputState } from "./sdk.ts";
 import { inTerminal, ownsKeys } from "./focus.ts";
 import { APPLE } from "./keys.ts";
+import { hasGameLibrary } from "./config.ts";
+import { KW } from "./kw.ts";
 import { useSyncExternalStore } from "react";
 import { ui$, type PadLayout, type TouchMode } from "./store.ts";
 import { store } from "./prefs.ts";
@@ -420,6 +422,12 @@ export function createDisplayUi(opts: DisplayUiOptions): DisplayUi {
 	return {
 		// CSS pixels are 96 to the inch by definition, so the guest can work out a DPI.
 		size: () => {
+			// Glimmer keeps the framebuffer mode it first opens. Give its phone
+			// session a wide picture that still fits after the phone turns.
+			if (KW.config.mobile && hasGameLibrary(KW.config.guest)
+				&& KW.windows?.list().some((term) => term.name === "glimmer" && term.state !== "ended")) {
+				return { width: 640, height: 360, dpi: 96 };
+			}
 			let box = predicted();
 			const host = hostEl;
 			if (wm.get(DISPLAY_WIN) && host?.isConnected && host.clientWidth > 0 && host.clientHeight > 0) {

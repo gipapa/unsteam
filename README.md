@@ -28,6 +28,43 @@ explains the design.
   <img alt="Linux programs run on kwemu, an aarch64 CPU linked into the Linux kernel, built together into unkernel.wasm, which talks to the JavaScript SDK" src="assets/architecture.svg" width="760">
 </p>
 
+## 線上試玩與遊戲來源
+
+GitHub Pages 試玩版使用 Alpine Linux 和 unkernel。兩款開源遊戲直接在 Linux 執行，遊戲來源與 Steam 商店、Steam 帳號各自獨立。[線上試玩](https://gipapa.github.io/unsteam/)
+
+- **Glimmer Meadow** 是 unkernel 專案自帶的小遊戲。[原始碼](https://github.com/pithings/unkernel/blob/v0.3.0-261130-3ef745b/guest/src/glimmer.c)
+- **2048** 採用 mevdschee 的開源終端機版。Steam 商店的同名作品是另一個版本。[試玩版原始碼](https://github.com/mevdschee/2048.c/tree/90343eb209e84fa9687d596f5d5eecfdf7d4df51)
+
+手機開啟遊戲後會出現觸控控制器。直立時控制區獨立放在畫面下方，橫向時半透明按鈕疊在遊戲畫面上。兩款遊戲都能用方向鍵操作，Glimmer Meadow 可用 Start 開始、Bloom 開花、Esc 暫停或離開。2048 可點 Quit，再點 Yes 確認離開。
+
+網頁開機前可選 **Start Alpine** 直接試玩，或選 **Choose SteamOS image** 開啟自己的 `steamos.erofs`。瀏覽器會分段讀取所選檔案，檔案留在裝置上。Valve 的原始還原 ZIP 需先依下方步驟匯入。本機映像位於 `vendor/build/steamos/steamos.erofs`。
+
+## 在本機用 SteamOS 遊玩
+
+這個專案可以用 unkernel 啟動 Valve **Steam Frame 的 ARM64 SteamOS 使用者空間**。開機後會進入遊戲庫，裡面有兩款可離線玩的 Linux 遊戲。
+
+先安裝 Node.js 24、pnpm 和支援 `linux/arm64` 容器的 Docker，再從 Valve 取得 Steam Frame 的磁碟映像。匯入需要 Docker 和主機有足夠空間做暫存，建議預留 35 GiB。選擇 `.img.zip` 或 `.img.bz2` 格式。[Valve 官方下載頁](https://store.steampowered.com/steamos/download/?ver=steamframe)
+
+```sh
+pnpm install --frozen-lockfile
+pnpm play ~/Downloads/steamframe-oobe-repair-*.img.zip
+```
+
+第一次執行會從映像讀取 `rootfs-A`，將遊戲和開機服務加到本機的 `vendor/build/steamos/steamos.erofs`，並解開 Valve 隨映像提供的 ARM64 Steam 用戶端。之後在專案目錄執行 `pnpm play` 就能重新開機。用支援 WebAssembly JSPI 的瀏覽器開啟 [本機遊戲庫](http://127.0.0.1:8090/)。
+
+在遊戲庫右上角選 **Open Steam**。啟動器會使用映像內的用戶端和軟體 OpenGL 開啟登入視窗。第一次啟動需等候介面載入。若終端機提示重新匯入映像，請用原本的 Steam Frame 還原 ZIP 再執行一次上面的 `pnpm play` 指令。
+
+| 遊戲 | 操作 |
+| --- | --- |
+| Glimmer Meadow | Enter 開始，方向鍵或 WASD 移動，空白鍵釋放花朵，按兩次 Esc 離開 |
+| 2048 | 方向鍵合併相同數字，Q 然後 Y 離開 |
+
+也能在終端機開機，輸入 `2048` 後可直接遊玩。
+
+```sh
+node js/cli.ts --distro vendor/build/steamos/steamos.erofs
+```
+
 ## ⚡ Performance
 
 Much of what makes a system feel slow lives in the kernel: starting
@@ -494,8 +531,8 @@ const { stdout: sum } = await vm.exec("sha256sum", [], { input: "hello" });
 `exec()` runs a program on pipes and resolves with `{ stdout, stderr,
 exitCode, signal }`, also for a non-zero exit. Pass `encoding: "buffer"`
 for bytes, and `cwd` or `env` as you would to `child_process`. On the
-distro images programs run as the user `user` (uid 1000, in
-`/home/user`), who has `sudo` without a password; pass `user: "root"` (or
+distro images programs run as the user `user` (in `/home/user`), who has
+`sudo` without a password; pass `user: "root"` (or
 another name or uid) to run as someone else. The base shell is root's.
 
 ```js

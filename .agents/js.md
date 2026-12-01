@@ -1295,7 +1295,7 @@ parts that are easy to get wrong.
   (as PIPES and CONNECT did).
 - The user (USER, OPENED feature bit 2 `TTY_FEATURE_USER`;
   `SpawnOptions.user`, a name or uid): the host always sends USER, empty
-  for the guest's default (`user`, uid 1000, on the distro images; root
+  for the guest's default (`user` on the distro images; root
   on the base shell), and marks it critical only for a user other than
   root, so a guest from before USER (whose sessions are root's) refuses
   only that; a guest that gets no USER (a host from before it) runs root's

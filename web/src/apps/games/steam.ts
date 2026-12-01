@@ -16,7 +16,8 @@
 // steam.sh puts a script in place of that tool's FEX that leaves them to
 // box64 (FEX_SHIM, below), and adds a compatibility tool that does the same
 // (BOX64_TOOL).
-import type { TerminalApp } from "../types.ts";
+import type { AppFiles, TerminalApp } from "../types.ts";
+import { KW } from "../../kw.ts";
 import { XWL_DOWNLOAD, XWL_PACKAGES, XWL_PREP, XWL_SH } from "../xwl.ts";
 
 const README = `Steam: Valve's native arm64 Linux client, as windows on the page's desktop
@@ -177,8 +178,30 @@ exec "$@"
 const TASKSET = `#!/bin/sh
 # taskset MASK COMMAND...: run COMMAND without pinning it (steam.sh puts this
 # first in PATH where the machine lacks the CPUs Steam's mask names).
+if [ "$1" != 0x7c ]; then exec /usr/bin/taskset "$@"; fi
 shift
 exec "$@"
+`;
+
+// The import unpacks the Frame's client in the read-only lower layer.
+const FRAME_CLIENT = `#!/bin/sh
+set -eu
+root=\${XDG_DATA_HOME:-$HOME/.local/share}/Steam
+here=$(pwd)
+if [ ! -x "$root/steamrtarm64/steam" ] || [ ! -r /usr/lib/kw/steam-gl/swrast_dri.so ]; then
+    echo "Re-import your Steam Frame recovery ZIP with pnpm play, then open the new steamos.erofs to start Steam." >&2
+    exit 1
+fi
+mkdir -p "$HOME/.steam"
+for link in steam root; do
+    if [ ! -e "$HOME/.steam/$link" ]; then ln -sfn "$root" "$HOME/.steam/$link"; fi
+done
+taskset 0x7c true 2>/dev/null || export PATH="$here/bin:$PATH"
+export LIBGL_DRIVERS_PATH=/usr/lib/kw/steam-gl GALLIUM_DRIVER=softpipe
+export LD_LIBRARY_PATH=$LIBGL_DRIVERS_PATH\${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+export CPU_MHZ=\${CPU_MHZ:-2000}
+echo "Starting the Steam client from your SteamOS image…"
+exec ./xwl.sh sh -c 'cd "$1" && export LD_LIBRARY_PATH="$LD_LIBRARY_PATH:$1/steamrtarm64" && exec ./steamrtarm64/steam -skipinitialbootstrap -norepairfiles -cef-disable-gpu -nojoy' sh "$root"
 `;
 
 export default {
@@ -194,6 +217,7 @@ export default {
 	// its libcef.so; read from Valve's packages on 2026-11-25), less what the
 	// image has; apt installs no recommended packages here, so each is named.
 	packages: {
+		steamos: [],
 		debian: [
 			...XWL_PACKAGES, "curl", "unzip", "lsof", "xdg-user-dirs", "fonts-dejavu",
 			"libgtk2.0-0t64", "libgdk-pixbuf-2.0-0", "libglib2.0-0t64", "libpango-1.0-0", "libcairo2", "libfreetype6",
@@ -204,20 +228,25 @@ export default {
 			"libpipewire-0.3-0t64", "libpulse0", "libasound2t64", "libopenal1", "libsdl2-2.0-0", "libsndfile1", "libasyncns0",
 		],
 	},
-	downloads: [XWL_DOWNLOAD],
-	files: {
-		README,
-		"xwl.sh": { content: XWL_SH, mode: 0o755 },
-		"steam.sh": { content: STEAM_SH, mode: 0o755 },
-		"bin/taskset": { content: TASKSET, mode: 0o755 },
-		"fex-shim": { content: FEX_SHIM, mode: 0o755 },
-		"box64/compatibilitytool.vdf": BOX64_TOOL,
-		"box64/toolmanifest.vdf": BOX64_MANIFEST,
-		"box64/run": { content: BOX64_RUN, mode: 0o755 },
+	get downloads() { return KW.config.guest === "steamos" ? [] : [XWL_DOWNLOAD]; },
+	get files(): AppFiles {
+		if (KW.config.guest === "steamos") return {
+			"xwl.sh": { content: XWL_SH, mode: 0o755 },
+			"steam-frame.sh": { content: FRAME_CLIENT, mode: 0o755 },
+			"bin/taskset": { content: TASKSET, mode: 0o755 },
+		};
+		return {
+			README,
+			"xwl.sh": { content: XWL_SH, mode: 0o755 },
+			"steam.sh": { content: STEAM_SH, mode: 0o755 },
+			"bin/taskset": { content: TASKSET, mode: 0o755 },
+			"fex-shim": { content: FEX_SHIM, mode: 0o755 },
+			"box64/compatibilitytool.vdf": BOX64_TOOL,
+			"box64/toolmanifest.vdf": BOX64_MANIFEST,
+			"box64/run": { content: BOX64_RUN, mode: 0o755 },
+		};
 	},
-	commands: [
-		"cat README",
-		XWL_PREP,
-		"./xwl.sh ./steam.sh",
-	],
+	get commands() {
+		return KW.config.guest === "steamos" ? [XWL_PREP, "./steam-frame.sh"] : ["cat README", XWL_PREP, "./xwl.sh ./steam.sh"];
+	},
 } satisfies TerminalApp;

@@ -21,6 +21,7 @@ import { terminalHasFocus } from "../termtabs.ts";
 import { useWm } from "../wm.ts";
 import { Dock } from "./Dock.tsx";
 import { Display } from "./Display.tsx";
+import { GameControls, useLibraryGame } from "./GameControls.tsx";
 import { Keys } from "./Keys.tsx";
 import { KeysHud } from "./KeysHud.tsx";
 import { Launchpad } from "./Launcher.tsx";
@@ -36,6 +37,7 @@ export function App() {
 	const state = useStore((s) => s.state);
 	const blank = useBlank();
 	const compact = useWm((s) => s.compact);
+	const game = useLibraryGame();
 	const app = useRef<HTMLDivElement>(null);
 
 	useViewport(app);
@@ -46,7 +48,8 @@ export function App() {
 
 	return (
 		<>
-			<div id="app" ref={app} data-state={state} data-blank={blank} className={`fixed inset-x-0 top-0 flex h-dvh flex-col ${cfg.mobile ? "mobile" : ""} ${compact ? "compact" : ""}`}>
+			<div id="app" ref={app} data-state={state} data-blank={blank} data-library-game={game?.name}
+				className={`fixed inset-x-0 top-0 flex h-dvh flex-col ${cfg.mobile ? "mobile" : ""} ${compact ? "compact" : ""}`}>
 				{/* Out of the flow, under the rest (the default wallpaper is #app's own background). */}
 				<Wallpaper />
 				{/* The desktop: the windows. */}
@@ -63,7 +66,8 @@ export function App() {
 				{/* Across the top, over the desktop (and the Resume card); the workspace starts below it. */}
 				<TopBar />
 				{/* The Display window's content while it covers the whole page, the Dock and the top bar included (phones: rotated, full screen). */}
-				<Display />
+				<Display gameControls={game?.name === "glimmer"} />
+				{game && <GameControls key={game.terminal} game={game} />}
 			</div>
 			{/* The system apps' content (portals into their windows: sysapps.ts). */}
 			<Apps />

@@ -1,0 +1,37 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (C) 2026 unsteam contributors */
+.boot-choice {
+	position: fixed;
+	inset: 0;
+	display: flex;
+	overflow-y: auto;
+	padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+		max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+	background: radial-gradient(ellipse at 18% 42%, #233e53, transparent 65%), #101b26;
+	color: #eef6ff;
+}
+.boot-choice-content { margin: auto; width: min(100%, 760px); }
+.boot-choice header { margin-bottom: 24px; }
+.boot-choice header strong { color: #a8c5db; font-size: 16px; }
+.boot-choice h1 { margin: 6px 0; font-size: clamp(30px, 5vw, 50px); font-weight: 650; letter-spacing: -.035em; }
+.boot-choice-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.boot-choice section { display: flex; flex-direction: column; align-items: start; padding: 22px; border: 1px solid #50677a; border-radius: 12px; background: #192b3b; }
+.boot-choice h2 { font-size: 21px; font-weight: 650; }
+.boot-choice p { margin: 6px 0 18px; color: #c9d9e6; font-size: 15px; }
+.boot-choice button {
+	margin-top: auto;
+	min-height: 48px;
+	padding: 6px 14px;
+	border-radius: 8px;
+	background: #30516b;
+	font-weight: 650;
+	cursor: pointer;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+.boot-choice button:hover { background: #406884; }
+.boot-choice button:focus-visible { outline: 2px solid #9de3ff; outline-offset: 3px; }
+.boot-choice button:disabled { opacity: .65; }
+.boot-choice .boot-choice-error { margin-top: 16px; color: #ffc49f; }
+@media (max-width: 580px) { .boot-choice-options { grid-template-columns: 1fr; } }

@@ -1,0 +1,95 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (C) 2026 unsteam contributors */
+.game-controls {
+	--key-size: clamp(50px, 15vw, 64px);
+	--edge: max(14px, env(safe-area-inset-bottom));
+	position: relative;
+	z-index: var(--z-cover);
+	flex: none;
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: end;
+	justify-items: end;
+	gap: 8px 12px;
+	padding: 9px max(14px, env(safe-area-inset-right)) var(--edge) max(14px, env(safe-area-inset-left));
+	border-top: 1px solid #45586a;
+	background: #162635;
+	color: #f2f7ff;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+
+[data-library-game] #dock { display: none; }
+.game-controls-library {
+	grid-column: 1 / -1;
+	min-height: 44px;
+	padding: 2px 12px;
+}
+.game-controls-directions {
+	display: grid;
+	grid-template-columns: repeat(3, var(--key-size));
+	gap: 3px;
+}
+.game-controls-directions .game-key { width: var(--key-size); font-size: 18px; }
+.game-key[data-code="ArrowUp"] { grid-column: 2; }
+.game-key[data-code="ArrowLeft"] { grid-column: 1; grid-row: 2; }
+.game-key[data-code="ArrowDown"] { grid-column: 2; grid-row: 2; }
+.game-key[data-code="ArrowRight"] { grid-column: 3; grid-row: 2; }
+.game-controls-actions {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	align-items: end;
+	gap: 4px;
+	width: min(100%, 170px);
+}
+.game-key[data-code="KeyQ"], .game-key[data-code="Space"] { grid-column: 1 / -1; }
+.game-key {
+	height: var(--key-size);
+	min-width: 44px;
+	padding: 0 4px;
+	font-weight: 650;
+}
+.game-key, .game-controls-library {
+	border: 1px solid #839bae;
+	border-radius: 10px;
+	background: #304a62;
+	touch-action: none;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+	-webkit-tap-highlight-color: transparent;
+}
+.game-key[data-held="true"], .game-key:active { background: #91d9fa; color: #09263d; }
+.game-controls button:focus-visible { outline: 2px solid #9de3ff; outline-offset: 2px; }
+
+/* 2048 writes the board at the terminal's origin. Keep its viewport centered
+   and the same width through rotation, clear of the landscape buttons. */
+#app.mobile #workspace .term-stack > [data-game-terminal="2048"] {
+	inset: 0;
+	margin: auto;
+	width: min(100%, calc(var(--term-font-size) * 19 + 8px));
+	height: min(100%, calc(var(--term-font-size) * 23));
+}
+
+@media (max-width: 320px) and (orientation: portrait) {
+	.game-controls { gap: 6px; padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)); }
+}
+
+@media (orientation: landscape) {
+	.game-controls {
+		--key-size: clamp(52px, 16vh, 64px);
+		position: absolute;
+		inset: auto 0 0;
+		border: 0;
+		background: transparent;
+		pointer-events: none;
+	}
+	.game-controls button {
+		pointer-events: auto;
+		background: #0c1b2b73;
+		border-color: #dcecff8a;
+		text-shadow: 0 1px 3px #000;
+	}
+	.game-controls .game-key[data-held="true"], .game-controls .game-key:active { background: #a1ddf5df; text-shadow: none; }
+}

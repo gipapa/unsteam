@@ -428,6 +428,7 @@ export function createTerminals(opts: TerminalsOptions): Terminals {
 		const el = document.createElement("div");
 		el.id = `term-${n}`;
 		el.className = "term-pty";
+		if (name === "2048") el.dataset.gameTerminal = name;
 		setTermFont(el, fontPx);
 		const t: OpenTerm = {
 			n, name, tty, fg: "", el, bottom: null as unknown as Bottom, term: null as unknown as WTerm, state: "opening", note: "", session: null,

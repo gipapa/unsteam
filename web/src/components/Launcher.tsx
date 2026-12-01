@@ -57,6 +57,8 @@ import {
 	useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent,
 	type ReactNode, type RefObject,
 } from "react";
+import { SteamLibrary } from "./SteamLibrary.tsx";
+import { hasGameLibrary } from "../config.ts";
 import { GROUPS } from "../apps/index.ts";
 import { isPageApp, type App, type AppIcon } from "../apps/types.ts";
 import { reducedMotion, useLongPress } from "../hooks.ts";
@@ -273,7 +275,12 @@ function FolderLayer({ f, leaving, listRef, onClose, onGone, children }: {
 
 export function Launchpad() {
 	const open = useStore((s) => s.launcher);
-	return open ? <Pad /> : null;
+	return open ? <LauncherHome /> : null;
+}
+
+function LauncherHome() {
+	const [library, setLibrary] = useState(hasGameLibrary(KW.config.guest));
+	return library ? <SteamLibrary onAllApps={() => setLibrary(false)} /> : <Pad />;
 }
 
 function Pad() {

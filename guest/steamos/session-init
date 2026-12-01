@@ -1,0 +1,5 @@
+#!/run/kw-lower/bin/busybox sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 unsteam contributors
+# PID 1. The kernel bundle supplies busybox, the console and device services.
+exec /run/kw-lower/bin/busybox init

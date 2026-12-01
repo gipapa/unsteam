@@ -78,8 +78,8 @@ UNKERNEL_RELEASE_URL the release). With --initrd, --append or --disk there is
 no default distro (add --distro to have one), and --restore uses the image the
 snapshot names.
 
-The distro images' console and the SDK's sessions run as the user "user" (uid
-1000, home /home/user), who has sudo without a password; --user NAME makes the
+The distro images' console and the SDK's sessions run as the user "user" (home
+/home/user), who has sudo without a password; --user NAME makes the
 console NAME's (root: --user root), appending kw.user=NAME to the command line.
 The base shell is root's.
 

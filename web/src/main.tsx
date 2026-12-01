@@ -11,7 +11,8 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { App } from "./components/App.tsx";
-import { readConfig } from "./config.ts";
+import { GAMES_PREVIEW, readConfig } from "./config.ts";
+import { BootChoice } from "./components/BootChoice.tsx";
 import { initDrop } from "./drop.ts";
 import { KW } from "./kw.ts";
 import { previewEscape } from "./preview.ts";
@@ -38,12 +39,16 @@ if (/Macintosh/.test(navigator.userAgent) && !navigator.maxTouchPoints) {
 	document.addEventListener("fullscreenchange", fit);
 }
 
-const cfg = (KW.config = readConfig());
+const appRoot = createRoot(document.getElementById("root")!);
+KW.waitingForBootChoice = GAMES_PREVIEW;
+const image = GAMES_PREVIEW ? await new Promise<File | null>((choose) => appRoot.render(<BootChoice choose={choose} />)) : null;
+KW.waitingForBootChoice = false;
+const cfg = (KW.config = readConfig(undefined, undefined, image));
 const ui = createUi(cfg);
 KW.ui = ui;
 // Rendered at once (it replaces index.html's static desktop, which it draws
 // the same), so boot.ts finds the terminal's element.
-flushSync(() => createRoot(document.getElementById("root")!).render(<App />));
+flushSync(() => appRoot.render(<App />));
 initDrop();
 
 async function preflight(): Promise<boolean> {

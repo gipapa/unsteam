@@ -11,7 +11,8 @@ const SCOPE = "/vm/";
 const RECHECK_MS = 3600_000;
 
 /** Service workers exist (secure contexts: https, localhost). */
-export const swSupported = (): boolean => typeof navigator !== "undefined" && "serviceWorker" in navigator && isSecureContext;
+export const swSupported = (): boolean => import.meta.env.VITE_GAMES_PREVIEW !== "1"
+	&& typeof navigator !== "undefined" && "serviceWorker" in navigator && isSecureContext;
 
 let reg: Promise<ServiceWorkerRegistration> | null = null;
 /** When this page last looked for a new vm-sw.js. */
