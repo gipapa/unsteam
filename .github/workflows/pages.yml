@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 unsteam contributors
+#
+# Publish the checked-in static page without archiving the source tree. The
+# source checkout contains local-only symlinks into vendor/, which are not
+# present on GitHub's runner and must not be dereferenced by Pages.
+name: Deploy Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Publish static page
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Stage the published files
+        shell: bash
+        run: |
+          set -euo pipefail
+          site="$RUNNER_TEMP/unsteam-pages"
+          mkdir -p "$site"
+          for file in \
+            .nojekyll \
+            apple-touch-icon.png \
+            icon-192.png icon-512.png icon-maskable-512.png \
+            index.html licenses.md llms.txt manifest.webmanifest og.png \
+            profile.html profile.html.br profile.html.gz profile.html.zst \
+            reset.html reset.html.br reset.html.gz reset.html.zst \
+            smp-probe.html smp-probe.html.br smp-probe.html.gz smp-probe.html.zst \
+            vm-sw.js vm-sw.js.br vm-sw.js.gz vm-sw.js.zst \
+            vm-ws.js vm-ws.js.br vm-ws.js.gz vm-ws.js.zst; do
+            cp "$file" "$site/$file"
+          done
+          cp -R assets "$site/assets"
+          cp -R games "$site/games"
+          echo "Staged $(du -sh "$site" | cut -f1) of static files"
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/unsteam-pages
+
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
